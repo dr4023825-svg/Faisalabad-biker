@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Faisalabad 3D: Ghanta Ghar, Vehicles & Desi Mod Garage</title>
+<style>
+  :root {
+    --bg: #080c12;
+    --panel: rgba(14, 19, 27, 0.95);
+    --panel2: #1a2330;
+    --border: #2c394b;
+    --accent: #00c46c;
+    --gold: #f5b041;
+    --red: #e74c3c;
+    --cyan: #00d2ff;
+    --text: #eef2f6;
+    --muted: #8b9bb0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+  #glCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  #flashFx { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 70; transition: opacity 0.12s; }
+  #bannerAlert {
+    position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+    background: rgba(14, 18, 26, 0.94); border: 2px solid var(--gold); color: var(--gold);
+    padding: 8px 16px; border-radius: 12px; font-size: 13px; font-weight: 900;
+    z-index: 60; display: none; text-align: center; max-width: 92vw; box-shadow: 0 8px 25px rgba(0,0,0,0.7);
+  }
+  #smsPopup {
+    position: fixed; top: 12px; left: 50%; transform: translate(-50%, -150%);
+    width: 315px; max-width: 92vw; background: #131922; border: 2px solid var(--red);
+    border-radius: 14px; padding: 10px 14px; z-index: 65; transition: transform 0.3s ease; pointer-events: none;
+  }
+  #smsPopup.show { transform: translate(-50%, 0); }
+  .sms-head { display: flex; justify-content: space-between; font-size: 10px; font-weight: 900; color: var(--red); margin-bottom: 3px; }
+  .sms-body { font-size: 12px; font-weight: 700; color: #fff; }
+
+  /* TOP-LEFT RADAR & ACTIONS */
+  .top-left {
+    position: fixed; top: 10px; left: 10px; display: flex; gap: 8px; align-items: flex-start;
+    z-index: 25; pointer-events: none; max-width: calc(100vw - 145px); flex-wrap: wrap;
+  }
+  .radar-box {
+    position: relative; width: 104px; height: 104px; border-radius: 14px;
+    border: 2px solid var(--accent); background: rgba(10, 14, 20, 0.9);
+    overflow: hidden; pointer-events: auto; flex-shrink: 0; box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+  }
+  #minimap { width: 100%; height: 100%; display: block; }
+  .radar-tag {
+    position: absolute; bottom: 2px; left: 0; right: 0; text-align: center;
+    font-size: 8px; font-weight: 900; color: var(--gold); text-shadow: 0 1px 2px #000;
+  }
+  .btn-stack { display: flex; flex-wrap: wrap; gap: 5px; pointer-events: auto; }
+  .pill-btn {
+    background: rgba(14, 19, 26, 0.88); color: var(--text); border: 1px solid var(--border);
+    padding: 7px 10px; border-radius: 9px; font-size: 11px; font-weight: 800;
+    cursor: pointer; display: flex; align-items: center; gap: 4px;
+  }
+  .pill-btn:active { transform: scale(0.95); }
+  .pill-btn.active { background: var(--accent); color: #04160d; border-color: var(--accent); }
+  .pill-btn.gold { background: var(--gold); color: #1f1302; border-color: var(--gold); }
+
+  /* TOP-RIGHT HUD */
+  .top-right { position: fixed; top: 10px; right: 10px; z-index: 25; pointer-events: none; }
+  .hud-card {
+    background: rgba(14, 19, 26, 0.88); border: 1px solid var(--border);
+    padding: 6px 11px; border-radius: 10px; text-align: right;
+  }
+  .cash-val { font-size: 15px; font-weight: 900; color: var(--accent); }
+  .challan-val { font-size: 10.5px; font-weight: 800; color: #ff7675; }
+  .zone-val { font-size: 11px; font-weight: 800; color: var(--gold); }
+
+  /* BOTTOM DRIVING CONTROLS */
+  .bottom-hud {
+    position: fixed; bottom: 10px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 8px;
+    z-index: 25; pointer-events: none;
+  }
+  .ctrl-group { display: flex; gap: 6px; pointer-events: auto; align-items: flex-end; }
+  .pad-btn {
+    width: 60px; height: 60px; border-radius: 15px; border: 2px solid rgba(255,255,255,0.25);
+    background: rgba(16, 22, 30, 0.86); color: #fff; font-weight: 900; font-size: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; touch-action: none; transition: transform 0.08s;
+  }
+  .pad-btn.mini { width: 46px; height: 46px; border-radius: 12px; font-size: 9.5px; }
+  .pad-btn.brake { border-color: var(--red); background: rgba(231, 76, 60, 0.28); height: 74px; }
+  .pad-btn.stunt { border-color: var(--gold); background: rgba(245, 176, 65, 0.28); }
+  .pad-btn.pressed, .pad-btn:active { transform: scale(0.92); filter: brightness(1.3); }
+
+  /* ACCELERATOR PEDAL + CUSTOM TOUCH THROTTLE BAR */
+  .accel-pedal {
+    width: 74px; height: 94px; border-radius: 14px; border: 2px solid var(--accent);
+    background: linear-gradient(180deg, rgba(0, 196, 108, 0.42), rgba(0, 120, 65, 0.68));
+    color: #fff; font-weight: 900; font-size: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 7px 4px; cursor: pointer; touch-action: none; box-shadow: 0 4px 16px rgba(0,196,108,0.28);
+  }
+  .accel-pedal.pressed { transform: scale(0.94); background: rgba(0, 225, 125, 0.7); }
+  .pedal-treads { width: 78%; display: flex; flex-direction: column; gap: 4px; }
+  .pedal-treads span { height: 3px; background: rgba(255,255,255,0.48); border-radius: 2px; display: block; }
+
+  .throttle-bar-wrap {
+    width: 34px; height: 94px; background: rgba(14, 19, 26, 0.9); border: 1.5px solid var(--border);
+    border-radius: 12px; padding: 4px; display: flex; flex-direction: column; align-items: center;
+    justify-content: space-between; touch-action: none; cursor: ns-resize;
+  }
+  .throttle-bar-wrap span { font-size: 8.5px; font-weight: 900; color: var(--accent); }
+  .t-track {
+    position: relative; width: 16px; flex: 1; background: #0c1016; border-radius: 8px;
+    margin-top: 3px; overflow: hidden; border: 1px solid #2a3444;
+  }
+  .t-fill {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 0%;
+    background: linear-gradient(0deg, var(--accent), var(--gold));
+  }
+
+  /* SPEEDOMETER */
+  .speedo-cluster { display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+  .speedo-box {
+    background: rgba(12, 16, 22, 0.92); border: 2px solid var(--border);
+    padding: 5px 14px; border-radius: 16px; display: flex; align-items: baseline; gap: 7px;
+  }
+  .speedo-box .kmh { font-size: 24px; font-weight: 900; font-family: monospace; color: #fff; }
+  .speedo-box .unit { font-size: 9.5px; font-weight: 800; color: var(--muted); }
+  .speedo-box .gear { font-size: 14px; font-weight: 900; color: var(--gold); }
+  .rpm-bar { width: 124px; height: 6px; background: #0d1117; border-radius: 4px; overflow: hidden; border: 1px solid var(--border); }
+  .rpm-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--gold), var(--red)); }
+  .key-hint { font-size: 10px; color: rgba(238,242,246,0.75); background: rgba(10,14,18,0.68); padding: 2px 8px; border-radius: 6px; }
+
+  /* MODALS & GARAGE */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(8, 11, 16, 0.82);
+    display: none; align-items: center; justify-content: center; z-index: 50; padding: 12px;
+  }
+  .modal-card {
+    background: var(--panel); border: 2px solid var(--accent); border-radius: 16px;
+    max-width: 600px; width: 100%; max-height: 86vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-head {
+    padding: 12px 16px; background: #12171f; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-head h2 { font-size: 15px; color: var(--gold); font-weight: 900; }
+  .veh-grid { padding: 12px; overflow-y: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .veh-card {
+    background: var(--panel2); border: 2px solid var(--border); border-radius: 12px;
+    padding: 11px; cursor: pointer; text-align: left; color: var(--text);
+  }
+  .veh-card.selected { border-color: var(--accent); background: rgba(0, 196, 108, 0.16); }
+  .veh-card .v-type { font-size: 9.5px; font-weight: 800; color: var(--gold); text-transform: uppercase; }
+  .veh-card .v-name { font-size: 14px; font-weight: 900; margin: 2px 0; }
+  .veh-card .v-desc { font-size: 10.5px; color: var(--muted); }
+
+  .garage-panel {
+    position: fixed; top: 10px; right: 10px; bottom: 10px; width: 350px; max-width: calc(100vw - 20px);
+    background: var(--panel); border: 2px solid var(--gold); border-radius: 14px;
+    display: none; flex-direction: column; overflow: hidden; z-index: 40;
+  }
+  .garage-head {
+    padding: 10px 12px; background: #131821; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  }
+  .garage-head h2 { font-size: 13.5px; color: var(--gold); font-weight: 900; }
+  .garage-tabs { display: flex; overflow-x: auto; gap: 4px; padding: 6px; background: #0f141b; border-bottom: 1px solid var(--border); }
+  .g-tab {
+    flex-shrink: 0; border: 1px solid transparent; background: transparent; color: var(--muted);
+    padding: 6px 9px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .g-tab.active { background: var(--panel2); color: var(--gold); border-color: var(--border); }
+  .garage-body { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .mod-box { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 9px; }
+  .mod-lbl { font-size: 10.5px; font-weight: 800; color: var(--gold); text-transform: uppercase; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .opt-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+  .opt-grid.three { grid-template-columns: repeat(3, 1fr); }
+  .opt-btn {
+    background: #12171f; border: 1px solid var(--border); color: var(--text);
+    padding: 6px 7px; border-radius: 7px; font-size: 11px; font-weight: 600; cursor: pointer; text-align: left;
+  }
+  .opt-btn.selected { border-color: var(--accent); background: rgba(0, 196, 108, 0.18); color: #8ff5c3; }
+  .opt-btn.remove-btn.selected { border-color: var(--red); background: rgba(231, 76, 60, 0.22); color: #ff9c9c; }
+  .color-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .swatch { width: 25px; height: 25px; border-radius: 50%; border: 2px solid #303b4a; cursor: pointer; }
+  .swatch.selected { border-color: #fff; transform: scale(1.12); }
+  .pk-input { background: #10141a; border: 1px solid var(--border); color: #fff; padding: 6px 8px; border-radius: 7px; font-size: 12px; font-weight: 700; width: 100%; }
+  .garage-tip {
+    position: fixed; top: 12px; left: 12px; background: rgba(14,19,26,0.9); border: 1px solid var(--gold);
+    padding: 8px 12px; border-radius: 10px; font-size: 11px; font-weight: 800; color: var(--gold);
+    display: none; z-index: 40; max-width: 60vw;
+  }
+
+  @media (max-width: 780px) {
+    .radar-box { width: 80px; height: 80px; }
+    .key-hint { display: none; }
+    .pad-btn { width: 48px; height: 48px; font-size: 9px; }
+    .pad-btn.brake { height: 64px; }
+    .pad-btn.mini { width: 40px; height: 40px; }
+    .accel-pedal { width: 62px; height: 80px; font-size: 9px; }
+    .throttle-bar-wrap { height: 80px; width: 30px; }
+    .garage-panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; height: 48vh; }
+    .veh-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="glCanvas"></canvas>
+<div id="flashFx"></div>
+<div id="bannerAlert"></div>
+<div id="smsPopup">
+  <div class="sms-head"><span>📩 ONLINE E-CHALLAN • PUNJAB SAFE CITIES</span><span id="smsFine">-Rs. 0</span></div>
+  <div class="sms-body" id="smsText">Challan issued.</div>
+</div>
+
+<!-- TOP-LEFT RADAR + ACTIONS -->
+<div class="top-left" id="driveTopLeft">
+  <div class="radar-box">
+    <canvas id="minimap" width="104" height="104"></canvas>
+    <div class="radar-tag">FAISALABAD</div>
+  </div>
+  <div class="btn-stack">
+    <button class="pill-btn active" onclick="openVehicleMenu()">🚗 <span id="lblVeh">CG 125</span></button>
+    <button class="pill-btn gold" onclick="enterGarage()">🔧 Garage / Modify</button>
+    <button class="pill-btn" id="btnCam" onclick="cycleCam()">🎥 3rd Person</button>
+    <button class="pill-btn" id="btnTime" onclick="toggleDayNight()">☀️ Day</button>
+  </div>
+</div>
+
+<!-- TOP-RIGHT ECONOMY & ZONE -->
+<div class="top-right" id="driveTopRight">
+  <div class="hud-card">
+    <div class="cash-val" id="uiCash">Rs. 50,000</div>
+    <div class="challan-val" id="uiChallans">Challans: 0</div>
+    <div class="zone-val" id="uiZone">Ghanta Ghar Chowk</div>
+  </div>
+</div>
+
+<!-- BOTTOM DRIVING TOUCH CONTROLS + ACCELERATOR PEDAL & SLIDER -->
+<div class="bottom-hud" id="driveBottom">
+  <div class="ctrl-group">
+    <button class="pad-btn" id="btnLeft">⬅️<br>LEFT<br><small style="font-size:8px;opacity:0.7">بائیں</small></button>
+    <button class="pad-btn" id="btnRight">➡️<br>RIGHT<br><small style="font-size:8px;opacity:0.7">دائیں</small></button>
+    <button class="pad-btn mini" onclick="playHorn()">📢<br>HORN</button>
+  </div>
+
+  <div class="speedo-cluster">
+    <div class="speedo-box">
+      <span class="kmh" id="uiKmh">0</span><span class="unit">KM/H</span>
+      <span class="gear" id="uiGear">N</span>
+    </div>
+    <div class="rpm-bar"><div class="rpm-fill" id="uiRpm"></div></div>
+    <div class="key-hint"><b>W/↑</b> Accelerator &nbsp;|&nbsp; <b>S/↓</b> Brake &nbsp;|&nbsp; <b>A/D</b> Steer &nbsp;|&nbsp; <b>SPACE</b> <span id="hintStunt">Wheelie</span> &nbsp;|&nbsp; <b>L</b> Lights &nbsp;|&nbsp; <b>C</b> Cam</div>
+  </div>
+
+  <div class="ctrl-group">
+    <button class="pad-btn mini active" id="btnLight" onclick="toggleHeadlights()">💡<br>LED</button>
+    <button class="pad-btn stunt" id="btnStunt">⚡<br>WHEELIE</button>
+    <button class="pad-btn brake" id="btnBrake">🛑<br>BRAKE<br><small style="font-size:8px;opacity:0.8">بریک</small></button>
+
+    <!-- Custom Touch-Drag Cruise Throttle Bar -->
+    <div class="throttle-bar-wrap" id="throttleBar" title="Drag up for steady Accelerator">
+      <span id="uiSliderPct">0%</span>
+      <div class="t-track"><div class="t-fill" id="tFill"></div></div>
+    </div>
+
+    <!-- Main Accelerator Pedal -->
+    <button class="accel-pedal" id="btnAccel">
+      <span style="font-size:15px;">🔥</span>
+      <div class="pedal-treads"><span></span><span></span><span></span><span></span></div>
+      <div>GAS<br>ایکسیلریٹر</div>
+    </button>
+  </div>
+</div>
+
+<!-- VEHICLE SELECTOR -->
+<div class="modal-bg" id="vehModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>🚗 PAKISTANI VEHICLES — FAISALABAD</h2>
+      <button class="pill-btn active" onclick="closeVehicleMenu()">✖ Close</button>
+    </div>
+    <div class="veh-grid" id="vehGrid"></div>
+  </div>
+</div>
+
+<!-- 3D PART-BY-PART MODIFICATION GARAGE -->
+<div class="garage-tip" id="garageTip">🖱️ Drag 3D screen to rotate 360° • Remove (Utaro) or Install (Lagwao) any part</div>
+<div class="garage-panel" id="garagePanel">
+  <div class="garage-head">
+    <h2>🔧 DESI MOD GARAGE</h2>
+    <div style="display:flex;gap:5px;">
+      <button class="pill-btn" style="padding:5px 8px;" onclick="revGarageEngine()">🔥 Rev</button>
+      <button class="pill-btn active" style="padding:5px 10px;" onclick="exitGarage()">✅ Drive</button>
+    </div>
+  </div>
+  <div class="garage-tabs" id="garageTabs"></div>
+  <div class="garage-body" id="garageBody"></div>
+</div>
+
+<script>
+// ============================================================================
+// 1. PURE WEBGL 3D ENGINE (TEXTURE + LIGHTING + HEADLIGHT CONE + FOG)
+// ============================================================================
+const glCanvas = document.getElementById('glCanvas');
+const gl = glCanvas.getContext('webgl', { antialias: true, powerPreference: 'high-performance' }) ||
+           glCanvas.getContext('experimental-webgl');
+if (!gl) { alert('WebGL 3D not supported on this browser.'); throw new Error('No WebGL'); }
+
+const VS_SRC = `
+attribute vec3 aPos;
+attribute vec3 aNorm;
+attribute vec2 aUv;
+uniform mat4 uProjView;
+uniform mat4 uModel;
+varying vec3 vWorldPos;
+varying vec3 vNorm;
+varying vec2 vUv;
+void main() {
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  vWorldPos = wp.xyz;
+  vNorm = normalize(mat3(uModel) * aNorm);
+  vUv = aUv;
+  gl_Position = uProjView * wp;
+}`;
+
+const FS_SRC = `
+precision mediump float;
+uniform vec3 uColor;
+uniform vec3 uEmissive;
+uniform float uUseTex;
+uniform sampler2D uTex;
+uniform vec3 uSunDir;
+uniform vec3 uSunCol;
+uniform vec3 uAmbCol;
+uniform vec3 uFogCol;
+uniform float uFogNear;
+uniform float uFogFar;
+uniform vec3 uHeadPos;
+uniform vec3 uHeadDir;
+uniform float uHeadPower;
+uniform vec3 uCamPos;
+varying vec3 vWorldPos;
+varying vec3 vNorm;
+varying vec2 vUv;
+void main() {
+  vec3 baseCol = uColor;
+  if (uUseTex > 0.5) {
+    baseCol *= texture2D(uTex, vUv).rgb;
+  }
+  vec3 n = normalize(vNorm);
+  float diff = max(dot(n, normalize(uSunDir)), 0.0);
+  vec3 lit = baseCol * (uAmbCol + uSunCol * diff) + uEmissive * (uUseTex > 0.5 ? texture2D(uTex, vUv).rgb : vec3(1.0));
+
+  if (uHeadPower > 0.01) {
+    vec3 toFrag = vWorldPos - uHeadPos;
+    float d = length(toFrag);
+    if (d < 64.0) {
+      vec3 dir = toFrag / max(d, 0.001);
+      float spot = dot(dir, normalize(uHeadDir));
+      float cone = smoothstep(0.75, 0.94, spot);
+      float atten = 1.0 - smoothstep(8.0, 64.0, d);
+      lit += baseCol * vec3(1.0, 0.96, 0.85) * cone * atten * uHeadPower;
+    }
+  }
+
+  float camDist = length(vWorldPos - uCamPos);
+  float fogF = clamp((camDist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
+  gl_FragColor = vec4(mix(lit, uFogCol, fogF), 1.0);
+}`;
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS_SRC));
+gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS_SRC));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+
+const loc = {
+  aPos: gl.getAttribLocation(prog, 'aPos'),
+  aNorm: gl.getAttribLocation(prog, 'aNorm'),
+  aUv: gl.getAttribLocation(prog, 'aUv'),
+  uProjView: gl.getUniformLocation(prog, 'uProjView'),
+  uModel: gl.getUniformLocation(prog, 'uModel'),
+  uColor: gl.getUniformLocation(prog, 'uColor'),
+  uEmissive: gl.getUniformLocation(prog, 'uEmissive'),
+  uUseTex: gl.getUniformLocation(prog, 'uUseTex'),
+  uTex: gl.getUniformLocation(prog, 'uTex'),
+  uSunDir: gl.getUniformLocation(prog, 'uSunDir'),
+  uSunCol: gl.getUniformLocation(prog, 'uSunCol'),
+  uAmbCol: gl.getUniformLocation(prog, 'uAmbCol'),
+  uFogCol: gl.getUniformLocation(prog, 'uFogCol'),
+  uFogNear: gl.getUniformLocation(prog, 'uFogNear'),
+  uFogFar: gl.getUniformLocation(prog, 'uFogFar'),
+  uHeadPos: gl.getUniformLocation(prog, 'uHeadPos'),
+  uHeadDir: gl.getUniformLocation(prog, 'uHeadDir'),
+  uHeadPower: gl.getUniformLocation(prog, 'uHeadPower'),
+  uCamPos: gl.getUniformLocation(prog, 'uCamPos')
+};
+gl.enable(gl.DEPTH_TEST);
+
+// Texture Helpers
+function createGLTex(canvasEl) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvasEl);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  return t;
+}
+const WHITE_TEX = (() => {
+  const c = document.createElement('canvas'); c.width = 2; c.height = 2;
+  const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 2, 2);
+  return createGLTex(c);
+})();
+
+function makeSignTex(urdu, eng, bg, fg) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0,0,256,128);
+  g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(4,4,248,120);
+  g.fillStyle = '#ffffff'; g.font = 'bold 28px sans-serif'; g.textAlign = 'center';
+  g.fillText(urdu, 128, 52);
+  g.fillStyle = fg; g.font = '900 22px sans-serif';
+  g.fillText(eng, 128, 96);
+  return createGLTex(c);
+}
+const CLOCK_TEX = (() => {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f8f5e6'; g.fillRect(0,0,128,128);
+  g.strokeStyle = '#3b2416'; g.lineWidth = 10; g.beginPath(); g.arc(64,64,54,0,Math.PI*2); g.stroke();
+  g.fillStyle = '#111';
+  for(let i=0;i<12;i++){ const a=(i/12)*Math.PI*2; g.fillRect(64+Math.sin(a)*42-2,64-Math.cos(a)*42-2,4,4); }
+  g.strokeStyle = '#111'; g.lineWidth = 5;
+  g.beginPath(); g.moveTo(64,64); g.lineTo(64,26); g.moveTo(64,64); g.lineTo(94,64); g.stroke();
+  return createGLTex(c);
+})();
+
+let plateTexCache = { txt: '', tex: null };
+function getPlateTex(txt) {
+  const clean = (txt || 'FSD-786').slice(0, 9);
+  if (plateTexCache.txt === clean && plateTexCache.tex) return plateTexCache.tex;
+  if (plateTexCache.tex) gl.deleteTexture(plateTexCache.tex);
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0,0,256,128);
+  g.fillStyle = '#00994d'; g.fillRect(0,0,256,34);
+  g.fillStyle = '#fff'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center';
+  g.fillText('PUNJAB • FAISALABAD', 128, 24);
+  g.fillStyle = '#111'; g.font = '900 46px monospace';
+  g.fillText(clean, 128, 96);
+  plateTexCache = { txt: clean, tex: createGLTex(c) };
+  return plateTexCache.tex;
+}
+
+const SIGN_TEXTURES = [
+  makeSignTex('فیصل آباد کلاتھ', 'FAISALABAD CLOTH', '#1a3c2a', '#f5b041'),
+  makeSignTex('لائل پور سویٹس', 'LYALLPUR SWEETS', '#4a1919', '#ffe066'),
+  makeSignTex('استاد آٹو ورکشاپ', 'USTAD MOD GARAGE', '#12263a', '#00e676'),
+  makeSignTex('چائے ڈھابہ', 'CHAI & PARATHA', '#3a2412', '#ffcc4d'),
+  makeSignTex('پاکستان ٹائر شاپ', 'PAK ALLOY RIMS', '#1f1635', '#00d2ff'),
+  makeSignTex('پی ایس او پٹرول', 'PSO PETROL PUMP', '#0d2b1d', '#f1c40f')
+];
+
+// Matrix4 Column-Major Math
+const M4 = {
+  mul(a, b) {
+    const o = new Float32Array(16);
+    for (let c=0;c<4;c++) for (let r=0;r<4;r++)
+      o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+    return o;
+  },
+  persp(fov, asp, near, far) {
+    const f = 1 / Math.tan(fov * 0.5), nf = 1 / (near - far);
+    return new Float32Array([f/asp,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+  },
+  lookAt(ex, ey, ez, tx, ty, tz) {
+    let zx = ex - tx, zy = ey - ty, zz = ez - tz;
+    let len = Math.hypot(zx, zy, zz) || 1; zx /= len; zy /= len; zz /= len;
+    let xx = zz, xy = 0, xz = -zx;
+    len = Math.hypot(xx, xy, xz) || 1; xx /= len; xz /= len;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+      -(xx*ex + xy*ey + xz*ez), -(yx*ex + yy*ey + yz*ez), -(zx*ex + zy*ey + zz*ez), 1
+    ]);
+  },
+  trs(x, y, z, rx, ry, rz, sx, sy, sz) {
+    const cx = Math.cos(rx), sxr = Math.sin(rx);
+    const cy = Math.cos(ry), syr = Math.sin(ry);
+    const cz = Math.cos(rz), szr = Math.sin(rz);
+    const m00 = (cy*cz + syr*sxr*szr)*sx, m01 = (cx*szr)*sx, m02 = (-syr*cz + cy*sxr*szr)*sx;
+    const m10 = (-cy*szr + syr*sxr*cz)*sy, m11 = (cx*cz)*sy, m12 = (syr*szr + cy*sxr*cz)*sy;
+    const m20 = (syr*cx)*sz, m21 = (-sxr)*sz, m22 = (cy*cx)*sz;
+    return new Float32Array([m00,m01,m02,0, m10,m11,m12,0, m20,m21,m22,0, x,y,z,1]);
+  }
+};
+
+function uploadMesh(posArr, normArr, uvArr) {
+  const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(posArr), gl.STATIC_DRAW);
+  const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normArr), gl.STATIC_DRAW);
+  const ub = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ub); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uvArr), gl.STATIC_DRAW);
+  return { pb, nb, ub, count: posArr.length / 3 };
+}
+
+function makeBoxGeo() {
+  const p = [], n = [], u = [];
+  const faces = [
+    [[0,0,1],  [-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]],
+    [[0,0,-1], [.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]],
+    [[0,1,0],  [-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]],
+    [[0,-1,0], [-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]],
+    [[1,0,0],  [.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5]],
+    [[-1,0,0], [-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5]]
+  ];
+  const uvs = [[0,0],[1,0],[1,1], [0,0],[1,1],[0,1]];
+  faces.forEach(([nm, v0, v1, v2, v3]) => {
+    [v0,v1,v2, v0,v2,v3].forEach((v, idx) => { p.push(...v); n.push(...nm); u.push(...uvs[idx]); });
+  });
+  return uploadMesh(p, n, u);
+}
+
+function makeCylGeo(segs = 12, topScale = 1) {
+  const p = [], n = [], u = [];
+  for (let i=0;i<segs;i++) {
+    const a1 = (i/segs)*Math.PI*2, a2 = ((i+1)/segs)*Math.PI*2;
+    const c1 = Math.cos(a1), s1 = Math.sin(a1), c2 = Math.cos(a2), s2 = Math.sin(a2);
+    const rt = 0.5 * topScale;
+    p.push(c1*.5,-.5,s1*.5, c2*.5,-.5,s2*.5, c2*rt,.5,s2*rt, c1*.5,-.5,s1*.5, c2*rt,.5,s2*rt, c1*rt,.5,s1*rt);
+    n.push(c1,0,s1, c2,0,s2, c2,0,s2, c1,0,s1, c2,0,s2, c1,0,s1);
+    u.push(0,0, 1,0, 1,1, 0,0, 1,1, 0,1);
+    if (topScale > 0) {
+      p.push(0,.5,0, c1*rt,.5,s1*rt, c2*rt,.5,s2*rt);
+      n.push(0,1,0, 0,1,0, 0,1,0);
+      u.push(.5,.5, 0,1, 1,1);
+    }
+    p.push(0,-.5,0, c2*.5,-.5,s2*.5, c1*.5,-.5,s1*.5);
+    n.push(0,-1,0, 0,-1,0, 0,-1,0);
+    u.push(.5,.5, 1,0, 0,0);
+  }
+  return uploadMesh(p, n, u);
+}
+
+function makeRingGeo(rIn, rOut, segs = 48) {
+  const p = [], n = [], u = [];
+  for (let i=0;i<segs;i++) {
+    const a1 = (i/segs)*Math.PI*2, a2 = ((i+1)/segs)*Math.PI*2;
+    const c1 = Math.cos(a1), s1 = Math.sin(a1), c2 = Math.cos(a2), s2 = Math.sin(a2);
+    p.push(c1*rIn,0,s1*rIn, c1*rOut,0,s1*rOut, c2*rOut,0,s2*rOut, c1*rIn,0,s1*rIn, c2*rOut,0,s2*rOut, c2*rIn,0,s2*rIn);
+    for(let k=0;k<6;k++){ n.push(0,1,0); u.push(0,0); }
+  }
+  return uploadMesh(p, n, u);
+}
+
+const GEO = {
+  box: makeBoxGeo(),
+  cyl: makeCylGeo(12, 1),
+  oct: makeCylGeo(8, 0.85),
+  cone: makeCylGeo(8, 0),
+  chowkRing: makeRingGeo(12, 26, 32),
+  outerRing: makeRingGeo(132, 148, 64),
+  outerLine: makeRingGeo(139.7, 140.3, 64)
+};
+
+function hexToRgb(hex) {
+  if (Array.isArray(hex)) return hex;
+  if (typeof hex === 'number') return [(hex>>16&255)/255, (hex>>8&255)/255, (hex&255)/255];
+  let c = hex.replace('#','');
+  if (c.length === 3) c = c[0]+c[0]+c[1]+c[1]+c[2]+c[2];
+  const n = parseInt(c, 16);
+  return [(n>>16&255)/255, (n>>8&255)/255, (n&255)/255];
+}
+
+let activeGeo = null;
+function drawMesh(geo, modelMat, color, emissive = [0,0,0], tex = null) {
+  if (activeGeo !== geo) {
+    activeGeo = geo;
+    gl.bindBuffer(gl.ARRAY_BUFFER, geo.pb); gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, geo.nb); gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, geo.ub); gl.enableVertexAttribArray(loc.aUv); gl.vertexAttribPointer(loc.aUv, 2, gl.FLOAT, false, 0, 0);
+  }
+  gl.uniformMatrix4fv(loc.uModel, false, modelMat);
+  gl.uniform3fv(loc.uColor, hexToRgb(color));
+  gl.uniform3fv(loc.uEmissive, hexToRgb(emissive));
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex || WHITE_TEX);
+  gl.uniform1i(loc.uTex, 0);
+  gl.uniform1f(loc.uUseTex, tex ? 1.0 : 0.0);
+  gl.drawArrays(gl.TRIANGLES, 0, geo.count);
+}
+
+// ============================================================================
+// 2. VEHICLES, MODS & SAFE STORAGE
+// ============================================================================
+function safeLoad(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e) { return null; } }
+function safeSave(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
+
+const VEHICLES = {
+  cd70:    { id:'cd70',    type:'bike', name:'Honda CD 70',    desc:'Classic red/black 70cc legend',          top:90,  acc:16, baseHz:25 },
+  cg125:   { id:'cg125',   type:'bike', name:'Honda CG 125',   desc:'Dug-dug thump & wheelie king',           top:125, acc:20, baseHz:16 },
+  ybr125:  { id:'ybr125',  type:'bike', name:'Yamaha YBR 125', desc:'Sporty tank shrouds & smooth 5-speed',   top:132, acc:19, baseHz:21 },
+  mehran:  { id:'mehran',  type:'car',  name:'Suzuki Mehran',  desc:'The Boss • Light 800cc hatchback',       top:130, acc:15, baseHz:22 },
+  alto:    { id:'alto',    type:'car',  name:'Suzuki Alto',    desc:'660cc tall-boy city hatchback',          top:140, acc:16, baseHz:25 },
+  corolla: { id:'corolla', type:'car',  name:'Toyota Corolla', desc:'GLi / Grande executive sedan',           top:175, acc:19, baseHz:19 },
+  civic:   { id:'civic',   type:'car',  name:'Honda Civic',    desc:'Low sleek fastback • Drift & speed',     top:195, acc:21, baseHz:18 },
+  vigo:    { id:'vigo',    type:'car',  name:'Black Vigo Dala',desc:'Iconic 4x4 Hilux pickup • Heavy torque', top:182, acc:20, baseHz:15 }
+};
+
+const PAINT_COLORS = [
+  '#d91e2a', '#16191f', '#eef2f6', '#9aa6b5', '#1556c2',
+  '#395234', '#f1c40f', '#00e5ff', '#39ff14', '#ff2a85', '#d4a024'
+];
+
+const DEFAULT_MODS = {
+  veh: 'cg125', color: '#d91e2a', finish: 'glossy', wrap: 'stock',
+  engine: 'stock', exhaust: 'stock', frontWheel: 'stock', rearWheel: 'stock',
+  camber: 0, suspension: 'stock',
+  bikeFrontFender: 'stock', bikeRearFender: 'stock', bikeHeadlight: 'halogen',
+  bikeHandle: 'stock', bikeBody: 'stock', bikeSeat: 'stock',
+  carHood: 'stock', carFrontBumper: 'stock', carRearBumper: 'stock',
+  carDoors: 'stock', carLights: 'stock', carRoofTrunk: 'bare',
+  underglow: 'none', ledColor: '#ff2a3c', plate: 'FSD-786'
+};
+let cfg = safeLoad('fsd_gl3d_v2') || { ...DEFAULT_MODS };
+let eco = { cash: 50000, challans: 0 };
+
+// ============================================================================
+// 3. WEB AUDIO API PROCEDURAL SOUND
+// ============================================================================
+let audioCtx = null, engO1, engO2, engSub, engFlt, engGain, sirenOsc, sirenGain, screechGain;
+function unlockAudio() {
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      engO1 = audioCtx.createOscillator(); engO2 = audioCtx.createOscillator(); engSub = audioCtx.createOscillator();
+      engFlt = audioCtx.createBiquadFilter(); const shp = audioCtx.createWaveShaper(); engGain = audioCtx.createGain();
+      engO1.type = 'sawtooth'; engO2.type = 'square'; engSub.type = 'triangle';
+      const curve = new Float32Array(256);
+      for (let i=0;i<256;i++){ const x=(i*2)/256-1; curve[i]=((14*x*20*Math.PI)/180)/(Math.PI+12*Math.abs(x)); }
+      shp.curve = curve; engFlt.type = 'lowpass'; engFlt.frequency.value = 320; engFlt.Q.value = 3.5;
+      engGain.gain.value = 0.001;
+      engO1.connect(shp); engO2.connect(shp); engSub.connect(engFlt);
+      shp.connect(engFlt); engFlt.connect(engGain); engGain.connect(audioCtx.destination);
+      engO1.start(); engO2.start(); engSub.start();
+
+      sirenOsc = audioCtx.createOscillator(); sirenGain = audioCtx.createGain();
+      sirenOsc.type = 'sawtooth'; sirenGain.gain.value = 0;
+      sirenOsc.connect(sirenGain); sirenGain.connect(audioCtx.destination);
+      sirenOsc.start();
+
+      const sz = audioCtx.sampleRate, nb = audioCtx.createBuffer(1, sz, sz), ch = nb.getChannelData(0);
+      for (let i=0;i<sz;i++) ch[i] = Math.random()*2 - 1;
+      const ns = audioCtx.createBufferSource(); ns.buffer = nb; ns.loop = true;
+      const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1450; bp.Q.value = 6;
+      screechGain = audioCtx.createGain(); screechGain.gain.value = 0;
+      ns.connect(bp); bp.connect(screechGain); screechGain.connect(audioCtx.destination);
+      ns.start();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch(e) {}
+}
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('keydown', unlockAudio);
+
+function updateAudio(rpm, drifting, chaseActive, timeSec) {
+  if (!audioCtx || !engGain) return;
+  try {
+    const now = audioCtx.currentTime, v = VEHICLES[cfg.veh];
+    if (cfg.engine === 'removed') {
+      engGain.gain.setTargetAtTime(0.001, now, 0.05);
+    } else {
+      const mul = cfg.engine === 'turbo' ? 1.2 : (cfg.engine === 'sport' ? 1.12 : 1.0);
+      const hz = (v.baseHz + rpm * (v.type === 'bike' ? 0.011 : 0.0085)) * mul;
+      engO1.frequency.setTargetAtTime(hz, now, 0.03);
+      engO2.frequency.setTargetAtTime(hz * (v.id === 'cg125' ? 2.0 : 1.5), now, 0.03);
+      engSub.frequency.setTargetAtTime(hz * 0.5, now, 0.03);
+
+      let cut = 260 + rpm * 0.14, vol = inGarage ? 0.03 : (0.045 + (rpm / 9000) * 0.075);
+      if (cfg.exhaust === 'removed') { cut *= 2.4; vol *= 1.5; }
+      else if (cfg.exhaust === 'loud125') { cut *= 1.9; vol *= 1.35; }
+      else if (cfg.exhaust === 'dual') { cut *= 1.5; vol *= 1.25; }
+      engFlt.frequency.setTargetAtTime(Math.min(cut, 3800), now, 0.04);
+      engGain.gain.setTargetAtTime(Math.min(vol, 0.2), now, 0.04);
+    }
+    screechGain.gain.setTargetAtTime(drifting ? 0.05 : 0, now, 0.04);
+    if (chaseActive) {
+      sirenOsc.frequency.setTargetAtTime(650 + Math.sin(timeSec * 6.5) * 280, now, 0.03);
+      sirenGain.gain.setTargetAtTime(0.06, now, 0.05);
+    } else sirenGain.gain.setTargetAtTime(0, now, 0.05);
+  } catch(e) {}
+}
+
+function playHorn() {
+  unlockAudio();
+  if (!audioCtx) return;
+  try {
+    const now = audioCtx.currentTime, o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o1.type = 'sawtooth'; o2.type = 'sawtooth';
+    const car = VEHICLES[cfg.veh].type === 'car';
+    o1.frequency.value = car ? 370 : 430; o2.frequency.value = car ? 465 : 540;
+    g.gain.setValueAtTime(0.11, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+    o1.start(now); o2.start(now); o1.stop(now + 0.25); o2.stop(now + 0.25);
+  } catch(e) {}
+}
+
+function playShutter() {
+  unlockAudio();
+  if (!audioCtx) return;
+  try {
+    const now = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(1200, now); o.frequency.exponentialRampToValueAtTime(400, now + 0.12);
+    g.gain.setValueAtTime(0.14, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + 0.12);
+  } catch(e) {}
+}
+
+// ============================================================================
+// 4. FAISALABAD MAP DATA (GHANTA GHAR, 8 BAZAARS, CANAL ROAD, NAKAS, COLLISIONS)
+// ============================================================================
+const CHOWK_R = 26, RING_R = 140, CITY_R = 240, CANAL_Z = -195;
+const BAZAAR_NAMES = [
+  'Katchery Bazaar', 'Rail Bazaar', 'Karkhana Bazaar', 'Montgomery Bazaar',
+  'Jhang Bazaar', 'Aminpur Bazaar', 'Chiniot Bazaar', 'Bhawana Bazaar'
+];
+const GARAGES = [{ x: 0, z: 75 }, { x: 95, z: 0 }, { x: -75, z: -75 }];
+
+const BUILDINGS = [], STREETLIGHTS = [], SIGNALS = [], TREES = [], NAKAS = [], AI_TRAFFIC = [];
+const BLD_COLS = ['#c0392b', '#2980b9', '#d4ac0d', '#16a085', '#8e44ad', '#d35400', '#34495e'];
+
+for (let i=0;i<8;i++) {
+  const ang = (i * Math.PI) / 4, dx = Math.sin(ang), dz = Math.cos(ang), px = Math.cos(ang), pz = -Math.sin(ang);
+  if (i % 2 === 0) {
+    SIGNALS.push({ x: dx*(RING_R-11)+px*8.5, z: dz*(RING_R-11)+pz*8.5, phase: i%4===0?0:1, isRed: false });
+  }
+  for (let r = CHOWK_R + 18; r < CITY_R - 15; r += 26) {
+    if (Math.abs(r - RING_R) < 16) continue;
+    [-8.5, 8.5].forEach(s => STREETLIGHTS.push({ x: dx*r+px*s, z: dz*r+pz*s, ang, side: Math.sign(s), px, pz }));
+    for (let s of [-1, 1]) {
+      BUILDINGS.push({
+        x: dx*r + px*s*18.0, z: dz*r + pz*s*18.0, ang,
+        h: 7 + ((i*5+r)%11), col: BLD_COLS[(i+r)%BLD_COLS.length],
+        signTex: r % 52 === 44 ? SIGN_TEXTURES[(i+r)%SIGN_TEXTURES.length] : null,
+        side: s, px, pz
+      });
+    }
+  }
+}
+for (let x=-240;x<=240;x+=24) {
+  if (Math.abs(x) < 12) continue;
+  [-9, 9, -22, 22].forEach(zo => TREES.push({ x, z: CANAL_Z + zo }));
+}
+
+[
+  { x: 0, z: 132, ang: 0 }, { x: 132, z: 0, ang: Math.PI/2 },
+  { x: 0, z: -132, ang: Math.PI }, { x: 65, z: CANAL_Z+14, ang: Math.PI/2 }
+].forEach(n => NAKAS.push({ x: n.x, z: n.z, ang: n.ang }));
+
+for (let i=0;i<12;i++) {
+  AI_TRAFFIC.push({
+    ang: (i/12)*Math.PI*2, r: RING_R + (i%2===0?4:-4), dir: i%2===0?1:-1,
+    speed: 0.07 + (i%3)*0.015, kind: i%3===0?'rickshaw':(i%3===1?'bus':'car'),
+    col: i%3===0 ? ['#00a859','#1556c2','#d91e2a'][i%3] : (i%3===1?'#2980b9':'#ecf0f1'),
+    x: 0, z: 0
+  });
+}
+
+const PATROL_DALAS = [
+  { ang: 0, r: RING_R + 4, x: 0, z: RING_R + 4, heading: Math.PI/2 },
+  { ang: Math.PI, r: RING_R - 4, x: 0, z: -(RING_R - 4), heading: -Math.PI/2 }
+];
+
+// ============================================================================
+// 5. 3D VEHICLE RENDERER (CORRECT WHEELIE PIVOT + PART HIGHLIGHT + TEXTURES)
+// ============================================================================
+let highlightedKey = null;
+function drawTagged(key, geo, mat, col, baseEmissive = [0,0,0], pulse = 0, tex = null) {
+  let em = baseEmissive;
+  if (inGarage && key && key === highlightedKey) {
+    em = [0.9 * pulse, 0.65 * pulse, 0.15 * pulse];
+  } else if (cfg.finish === 'neon' && col === cfg.color) {
+    const c = hexToRgb(col);
+    em = [c[0]*0.35, c[1]*0.35, c[2]*0.35];
+  }
+  drawMesh(geo, mat, col, em, tex);
+}
+
+function drawWheel3D(px, py, pz, vehMat, steerYaw, camberRad, spinRad, style, radiusScale, isBike, key, pulse) {
+  let r = (isBike ? 0.34 : 0.36) * radiusScale;
+  let w = (isBike ? 0.14 : 0.24) * radiusScale;
+  if (style === 'wide') w *= 1.45;
+  if (style === 'offroad') { r *= 1.15; w *= 1.25; }
+  if (style === 'slick') w *= 1.35;
+
+  const tireCol = style === 'offroad' ? '#1c2026' : '#12151a';
+  const rimCol = style === 'alloy' ? '#e2ad29' : (style === 'slick' ? '#252a32' : (style === 'offroad' ? '#8b97a6' : '#cfd8e3'));
+
+  const baseM = M4.mul(vehMat, M4.trs(px, r, pz, 0, steerYaw, camberRad, 1, 1, 1));
+  drawTagged(key, GEO.cyl, M4.mul(baseM, M4.trs(0,0,0, spinRad,0,Math.PI/2, r*2, w, r*2)), tireCol, [0,0,0], pulse);
+  drawTagged(key, GEO.cyl, M4.mul(baseM, M4.trs(0,0,0, spinRad,0,Math.PI/2, r*1.3, w+0.02, r*1.3)), rimCol, [0,0,0], pulse);
+  drawTagged(key, GEO.box, M4.mul(baseM, M4.trs(0,0,0, spinRad,0,0, w+0.04, r*1.2, 0.06)), '#2c333d', [0,0,0], pulse);
+}
+
+function drawPlayerVehicle(vx, vz, heading, lean, wheelieDeg, steerIn, wheelSpin, suspBounce, pulse) {
+  const v = VEHICLES[cfg.veh];
+  const suspY = (cfg.suspension === 'lowered' ? -0.14 : (cfg.suspension === 'lifted' ? 0.22 : 0)) + suspBounce;
+  const rx = v.type === 'bike' ? -(wheelieDeg * Math.PI) / 180 : 0;
+  // Lift center by 0.78*sin(wheelie) so rear tire stays planted on the asphalt!
+  const wheelieLiftY = v.type === 'bike' ? 0.78 * Math.sin(-rx) : 0;
+  const vehM = M4.trs(vx, wheelieLiftY, vz, rx, heading, lean, 1, 1, 1);
+
+  drawMesh(GEO.cyl, M4.trs(vx, 0.03, vz, 0, heading, 0, v.type==='bike'?1.1:2.2, 0.02, v.type==='bike'?2.1:4.4), '#090c10');
+  const bodyCol = cfg.finish === 'matte' ? hexToRgb(cfg.color).map(c=>c*0.8) : cfg.color;
+  const pTex = getPlateTex(cfg.plate);
+
+  if (v.type === 'bike') {
+    const isCafe = cfg.bikeSetup === 'cafe';
+    drawMesh(GEO.box, M4.mul(vehM, M4.trs(0, 0.65+suspY, 0.05, 0,0,0, 0.16, 0.16, 1.35)), '#181c22');
+    drawMesh(GEO.cyl, M4.mul(vehM, M4.trs(0, 0.68+suspY, 0.72, -0.35,0,0, 0.12, 0.76, 0.12)), '#cfd8e3');
+
+    if (cfg.frontWheel !== 'removed') drawWheel3D(0, 0, 0.85, vehM, steerIn*0.35, 0, wheelSpin, cfg.frontWheel, 1, true, 'frontWheel', pulse);
+    if (cfg.rearWheel !== 'removed') drawWheel3D(0, 0, -0.78, vehM, 0, 0, wheelSpin, cfg.rearWheel, 1, true, 'rearWheel', pulse);
+
+    if (cfg.engine !== 'removed') {
+      const eCol = cfg.engine === 'turbo' ? '#d4a024' : (cfg.engine === 'sport' ? '#2c333d' : '#a5b1be');
+      drawTagged('engine', GEO.box, M4.mul(vehM, M4.trs(0, 0.45+suspY, 0.10, 0,0,0, 0.32, cfg.veh==='cd70'?0.24:0.40, 0.36)), eCol, [0,0,0], pulse);
+      if (cfg.engine === 'turbo') drawTagged('engine', GEO.cyl, M4.mul(vehM, M4.trs(0.2, 0.52+suspY, 0.16, 0,0,Math.PI/2, 0.22,0.22,0.22)), '#d8e2ec', [0,0,0], pulse);
+    }
+
+    if (cfg.exhaust !== 'removed') {
+      const exCol = cfg.exhaust === 'loud125' ? '#252a32' : '#d8e2ec';
+      const len = cfg.exhaust === 'loud125' ? 0.72 : 1.05;
+      drawTagged('exhaust', GEO.cyl, M4.mul(vehM, M4.trs(0.20, 0.34+suspY, -0.38, Math.PI/2,0,0, 0.14, len, 0.14)), exCol, [0,0,0], pulse);
+      if (cfg.exhaust === 'dual') drawTagged('exhaust', GEO.cyl, M4.mul(vehM, M4.trs(-0.20, 0.34+suspY, -0.38, Math.PI/2,0,0, 0.14, len, 0.14)), exCol, [0,0,0], pulse);
+    }
+
+    if (cfg.bikeBody !== 'removed') {
+      drawTagged('bikeBody', GEO.box, M4.mul(vehM, M4.trs(0, 0.84+suspY, 0.25, 0,0,0, cfg.veh==='ybr125'?0.42:0.32, 0.24, 0.58)), bodyCol, [0,0,0], pulse);
+      drawTagged('bikeBody', GEO.box, M4.mul(vehM, M4.trs(0, 0.63+suspY, -0.14, 0,0,0, 0.30, 0.22, 0.30)), '#1a1f26', [0,0,0], pulse);
+      if (cfg.wrap === 'truckart') drawTagged('bikeBody', GEO.box, M4.mul(vehM, M4.trs(0, 0.85+suspY, 0.25, 0,0,0, 0.35, 0.08, 0.44)), '#f5b041', [0,0,0], pulse);
+    }
+
+    const sW = cfg.bikeSeat === 'racing' ? 0.20 : 0.26, sL = cfg.bikeSeat === 'single' ? 0.38 : 0.66;
+    drawTagged('bikeSeat', GEO.box, M4.mul(vehM, M4.trs(0, 0.76+suspY, cfg.bikeSeat==='single'?-0.22:-0.35, 0,0,0, sW, 0.12, sL)), '#181b20', [0,0,0], pulse);
+
+    const hY = cfg.bikeHandle === 'cafe' ? 0.90 : (cfg.bikeHandle === 'tracker' ? 1.15 : 1.05);
+    const hW = cfg.bikeHandle === 'tracker' ? 0.86 : 0.72;
+    drawTagged('bikeHandle', GEO.cyl, M4.mul(vehM, M4.trs(0, hY+suspY, 0.62, 0,0,Math.PI/2, 0.05, hW, 0.05)), '#cfd8e3', [0,0,0], pulse);
+
+    if (cfg.bikeFrontFender !== 'removed') {
+      drawTagged('bikeFrontFender', GEO.box, M4.mul(vehM, M4.trs(0, 0.68+suspY, 0.85, 0,0,0, 0.18, 0.05, cfg.bikeFrontFender==='short'?0.22:0.42)), '#cfd8e3', [0,0,0], pulse);
+    }
+    if (cfg.bikeRearFender !== 'removed') {
+      drawTagged('bikeRearFender', GEO.box, M4.mul(vehM, M4.trs(0, 0.72+suspY, -0.78, 0,0,0, 0.20, 0.06, cfg.bikeRearFender==='stunt'?0.24:0.42)), '#cfd8e3', [0,0,0], pulse);
+      drawTagged('bikeRearFender', GEO.box, M4.mul(vehM, M4.trs(0, 0.58+suspY, -0.92, 0.3,0,0, 0.30, 0.14, 0.03)), '#ffffff', [0,0,0], pulse, pTex);
+    }
+    if (cfg.bikeHeadlight !== 'removed') {
+      drawTagged('bikeHeadlight', GEO.cyl, M4.mul(vehM, M4.trs(0, 0.88+suspY, 0.78, Math.PI/2,0,0, 0.24, 0.16, 0.24)), '#181c22', [0,0,0], pulse);
+      const lCol = cfg.bikeHeadlight==='led' ? cfg.ledColor : (cfg.bikeHeadlight==='custom' ? '#f1c40f' : '#fff5cc');
+      drawTagged('bikeHeadlight', GEO.cyl, M4.mul(vehM, M4.trs(0, 0.88+suspY, 0.86, Math.PI/2,0,0, 0.20, 0.04, 0.20)), lCol, headlightsOn ? hexToRgb(lCol) : [0,0,0], pulse);
+    }
+    drawMesh(GEO.box, M4.mul(vehM, M4.trs(0, 0.76+suspY, -0.78, 0,0,0, 0.16, 0.08, 0.06)), '#e74c3c', keys.brake ? [1,0.1,0.1] : [0.35,0.02,0.02]);
+
+    // Rider
+    drawMesh(GEO.box, M4.mul(vehM, M4.trs(0, 1.08+suspY, -0.18, isCafe?0.45:0.18, 0, 0, 0.36, 0.52, 0.24)), '#243447');
+    drawMesh(GEO.oct, M4.mul(vehM, M4.trs(0, 1.46+suspY, -0.10, 0, 0, 0, 0.28, 0.28, 0.28)), '#14181e');
+
+  } else {
+    const isSedan = cfg.veh === 'corolla' || cfg.veh === 'civic';
+    const isVigo = cfg.veh === 'vigo', isCivic = cfg.veh === 'civic';
+    const bW = isVigo ? 2.1 : (isSedan ? 1.88 : 1.62);
+    const bL = isVigo ? 4.65 : (isSedan ? 4.25 : 3.35);
+    const wb = isVigo ? 1.48 : (isSedan ? 1.38 : 1.12);
+    const track = bW * 0.52, cambRad = (cfg.camber * Math.PI) / 180;
+
+    if (cfg.frontWheel !== 'removed') {
+      drawWheel3D(-track, 0, wb, vehM, steerIn*0.35,  cambRad, wheelSpin, cfg.frontWheel, isVigo?1.22:1, false, 'frontWheel', pulse);
+      drawWheel3D( track, 0, wb, vehM, steerIn*0.35, -cambRad, wheelSpin, cfg.frontWheel, isVigo?1.22:1, false, 'frontWheel', pulse);
+    }
+    if (cfg.rearWheel !== 'removed') {
+      drawWheel3D(-track, 0, -wb, vehM, 0,  cambRad, wheelSpin, cfg.rearWheel, isVigo?1.22:1, false, 'rearWheel', pulse);
+      drawWheel3D( track, 0, -wb, vehM, 0, -cambRad, wheelSpin, cfg.rearWheel, isVigo?1.22:1, false, 'rearWheel', pulse);
+    }
+
+    const baseY = 0.56 + suspY + (isVigo ? 0.14 : 0);
+    drawMesh(GEO.box, M4.mul(vehM, M4.trs(0, baseY, -0.05, 0,0,0, bW, 0.54, bL - 0.35)), bodyCol);
+    if (cfg.wrap === 'truckart') drawMesh(GEO.box, M4.mul(vehM, M4.trs(0, baseY+0.05, -0.05, 0,0,0, bW+0.04, 0.14, bL*0.65)), '#f5b041');
+
+    if (cfg.engine !== 'removed') {
+      const eCol = cfg.engine === 'turbo' ? '#d4a024' : (cfg.engine === 'sport' ? '#e74c3c' : '#9aa6b5');
+      drawTagged('engine', GEO.box, M4.mul(vehM, M4.trs(0, baseY+0.12, bL*0.30, 0,0,0, 0.75, 0.45, 0.85)), eCol, [0,0,0], pulse);
+    }
+    if (cfg.carHood !== 'removed') {
+      drawTagged('carHood', GEO.box, M4.mul(vehM, M4.trs(0, baseY+0.28, bL*0.32, 0,0,0, bW-0.08, 0.12, bL*0.32)), cfg.carHood==='carbon'?'#1c2026':bodyCol, [0,0,0], pulse);
+    }
+    if (cfg.carFrontBumper !== 'removed') {
+      drawTagged('carFrontBumper', GEO.box, M4.mul(vehM, M4.trs(0, baseY-0.08, bL*0.50, 0,0,0, bW+0.04, 0.32, 0.26)), bodyCol, [0,0,0], pulse);
+      if (cfg.carFrontBumper === 'sport') drawTagged('carFrontBumper', GEO.box, M4.mul(vehM, M4.trs(0, baseY-0.24, bL*0.52, 0,0,0, bW+0.12, 0.10, 0.32)), '#14171c', [0,0,0], pulse);
+      drawTagged('carFrontBumper', GEO.box, M4.mul(vehM, M4.trs(0, baseY-0.10, bL*0.64, 0,0,0, 0.56, 0.22, 0.04)), '#ffffff', [0,0,0], pulse, pTex);
+    }
+    if (cfg.carRearBumper !== 'removed') {
+      drawTagged('carRearBumper', GEO.box, M4.mul(vehM, M4.trs(0, baseY-0.08, -bL*0.50, 0,0,0, bW+0.04, 0.32, 0.26)), bodyCol, [0,0,0], pulse);
+      if (cfg.carRearBumper === 'sport') drawTagged('carRearBumper', GEO.box, M4.mul(vehM, M4.trs(0, baseY-0.22, -bL*0.51, 0,0,0, bW+0.08, 0.12, 0.30)), '#14171c', [0,0,0], pulse);
+      drawTagged('carRearBumper', GEO.box, M4.mul(vehM, M4.trs(0, baseY-0.08, -bL*0.64, 0,0,0, 0.56, 0.22, 0.04)), '#ffffff', [0,0,0], pulse, pTex);
+    }
+
+    const cabH = isCivic ? 0.48 : (isVigo ? 0.64 : 0.56), cabZ = isVigo ? 0.15 : (isSedan ? -0.15 : -0.25), cabL = isVigo ? 1.65 : 1.95;
+    drawMesh(GEO.box, M4.mul(vehM, M4.trs(0, baseY+0.27+cabH, cabZ, 0,0,0, bW-0.18, 0.10, cabL)), bodyCol);
+    [[-1,1],[1,1],[-1,-1],[1,-1]].forEach(([sx,sz]) => drawMesh(GEO.box, M4.mul(vehM, M4.trs(sx*(bW*0.42), baseY+0.27+cabH*0.5, cabZ+sz*(cabL*0.45), 0,0,0, 0.10, cabH, 0.10)), bodyCol));
+    const glCol = cfg.carDoors === 'tinted' ? '#090c10' : '#6ea8cf';
+    drawMesh(GEO.box, M4.mul(vehM, M4.trs(0, baseY+0.27+cabH*0.5, cabZ+cabL*0.46, 0,0,0, bW-0.26, cabH-0.08, 0.08)), glCol);
+
+    if (cfg.carDoors !== 'removed') {
+      [-1, 1].forEach(s => {
+        drawTagged('carDoors', GEO.box, M4.mul(vehM, M4.trs(s*(bW*0.48), baseY+0.04, cabZ, 0,0,0, 0.10, 0.48, cabL*0.88)), bodyCol, [0,0,0], pulse);
+        drawTagged('carDoors', GEO.box, M4.mul(vehM, M4.trs(s*(bW*0.45), baseY+0.27+cabH*0.5, cabZ, 0,0,0, 0.06, cabH-0.10, cabL*0.80)), glCol, [0,0,0], pulse);
+      });
+    }
+    if (isVigo) drawMesh(GEO.box, M4.mul(vehM, M4.trs(0, baseY+0.50, -0.78, 0,0,0, bW-0.18, 0.52, 0.14)), '#cfd8e3');
+
+    if (cfg.carLights !== 'removed') {
+      const hlCol = cfg.carLights === 'led' ? '#00e5ff' : '#fff5cc';
+      const hlEm = headlightsOn ? hexToRgb(hlCol) : [0,0,0];
+      const tlEm = keys.brake ? [1,0.1,0.1] : [0.35,0.02,0.02];
+      [-1, 1].forEach(s => {
+        drawTagged('carLights', GEO.box, M4.mul(vehM, M4.trs(s*bW*0.34, baseY+0.06, bL*0.48, 0,0,0, 0.36, 0.15, 0.08)), hlCol, hlEm, pulse);
+        drawTagged('carLights', GEO.box, M4.mul(vehM, M4.trs(s*bW*0.34, baseY+0.06, -bL*0.48, 0,0,0, 0.36, 0.15, 0.08)), '#e74c3c', tlEm, pulse);
+      });
+    }
+    if (cfg.exhaust !== 'removed') {
+      drawTagged('exhaust', GEO.cyl, M4.mul(vehM, M4.trs(bW*0.32, baseY-0.22, -bL*0.46, Math.PI/2,0,0, 0.12, 0.5, 0.12)), '#cfd8e3', [0,0,0], pulse);
+      if (cfg.exhaust === 'dual') drawTagged('exhaust', GEO.cyl, M4.mul(vehM, M4.trs(-bW*0.32, baseY-0.22, -bL*0.46, Math.PI/2,0,0, 0.12, 0.5, 0.12)), '#cfd8e3', [0,0,0], pulse);
+    }
+    if (cfg.carRoofTrunk !== 'bare') {
+      if (cfg.carRoofTrunk === 'spoiler') {
+        drawTagged('carRoofTrunk', GEO.box, M4.mul(vehM, M4.trs(0, baseY+0.54, -bL*0.44, 0,0,0, bW-0.05, 0.07, 0.32)), '#14171c', [0,0,0], pulse);
+        [-0.45, 0.45].forEach(sx => drawTagged('carRoofTrunk', GEO.box, M4.mul(vehM, M4.trs(sx, baseY+0.40, -bL*0.44, 0,0,0, 0.06, 0.26, 0.12)), '#14171c', [0,0,0], pulse));
+      } else {
+        drawTagged('carRoofTrunk', GEO.box, M4.mul(vehM, M4.trs(0, baseY+0.35+cabH, cabZ, 0,0,0, bW-0.36, 0.08, cabL*0.72)), '#cfd8e3', [0,0,0], pulse);
+      }
+    }
+  }
+
+  if (cfg.underglow !== 'none') {
+    const ug = hexToRgb(cfg.underglow);
+    drawMesh(GEO.box, M4.mul(vehM, M4.trs(0, 0.05, 0, 0,0,0, v.type==='bike'?0.8:2.0, 0.02, v.type==='bike'?1.7:4.0)), cfg.underglow, [ug[0]*0.8, ug[1]*0.8, ug[2]*0.8]);
+  }
+}
+
+// ============================================================================
+// 6. TOUCH CONTROLS & CUSTOM ACCELERATOR SLIDER
+// ============================================================================
+const keys = { gas: false, brake: false, left: false, right: false, stunt: false };
+let sliderThrottle = 0;
+
+function resetControls() {
+  keys.gas = keys.brake = keys.left = keys.right = keys.stunt = false;
+  ['btnAccel','btnBrake','btnLeft','btnRight','btnStunt'].forEach(id => document.getElementById(id).classList.remove('pressed'));
+}
+
+function bindHoldBtn(id, keyName) {
+  const el = document.getElementById(id);
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); unlockAudio();
+    try { el.setPointerCapture(e.pointerId); } catch(err){}
+    keys[keyName] = true; el.classList.add('pressed');
+  });
+  const rel = () => { keys[keyName] = false; el.classList.remove('pressed'); };
+  el.addEventListener('pointerup', rel);
+  el.addEventListener('pointercancel', rel);
+}
+bindHoldBtn('btnAccel', 'gas');
+bindHoldBtn('btnBrake', 'brake');
+bindHoldBtn('btnLeft', 'left');
+bindHoldBtn('btnRight', 'right');
+bindHoldBtn('btnStunt', 'stunt');
+
+// Custom Cross-Browser Touch/Mouse Throttle Bar (No deprecated CSS!)
+const tBar = document.getElementById('throttleBar');
+let tDragging = false;
+function updateThrottleBar(clientY) {
+  const rect = tBar.getBoundingClientRect();
+  const pct = Math.max(0, Math.min(1, (rect.bottom - clientY - 6) / (rect.height - 20)));
+  sliderThrottle = pct;
+  document.getElementById('tFill').style.height = Math.round(pct * 100) + '%';
+  document.getElementById('uiSliderPct').textContent = Math.round(pct * 100) + '%';
+}
+tBar.addEventListener('pointerdown', e => {
+  e.preventDefault(); unlockAudio(); tDragging = true
